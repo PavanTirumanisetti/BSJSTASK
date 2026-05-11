@@ -1,9 +1,146 @@
-Report Creation & SQL
-Gained knowledge (KT) on report creation and enhancements using SQL queries to fetch data from SAP BI.
-Developed reports using SQL and customized report formatting based on user requirements.
-Automation using VB Script & C#
-Received KT on VBScript for creating batch files to automate tasks.
-Acquired knowledge of C# and developed simple automation tasks, integrating them with batch scripts.
-Excel VBA & Automation
-Gained KT on Excel VBA macros for report creation, automation, and generation.
-Created reports using Excel macros by importing data from SAP BI and converting each row into text files.
+# Training Summary
+
+* Completed Knowledge Transfer (KT) sessions across SAP BI, NEOS, and CBA projects.
+* Gained hands-on experience in SAP BI reporting, SQL querying, Excel VBA Macros, C#, VBScript, and Batch Automation.
+* Worked on report creation, automation utilities, debugging, data transformation, and enhancement activities.
+* Developed understanding of enterprise reporting workflows, automation processes, and production support activities.
+* Improved technical skills in report validation, requirement analysis, debugging, and process automation.
+
+---
+
+# SAP BI
+
+### Comments
+
+1. Gained knowledge transfer (KT) on SAP BI report creation, enhancement, and maintenance using SQL queries for data extraction.
+2. Learned to analyze and retrieve data from SAP BI for report generation and modifications.
+3. Acquired understanding of report validation, testing, and data accuracy checks.
+4. Worked on report enhancements based on user and business requirements.
+
+### Topics Covered
+
+1. Introduction to SAP BI architecture and reporting concepts.
+2. Learned about Universes, View Tables, and data mapping between universes.
+3. Created and enhanced BI reports by adding objects and SQL-based logic.
+4. Worked on report formatting, enhancements, and modifications based on business requirements.
+5. Learned SQL query optimization and debugging techniques.
+6. Understood report validation, testing, and defect fixing activities.
+7. Gained exposure to requirement analysis and production support activities.
+
+### Tools / Technologies Used
+
+* SAP BI
+* SQL
+* Oracle SQL
+
+### Learning Outcomes
+
+* Developed understanding of enterprise reporting systems and data analysis workflows.
+* Improved SQL querying and debugging skills for report development.
+
+---
+
+# NEOS
+
+### Comments
+
+1. Received KT on VBScript and batch scripting for task automation.
+2. Acquired knowledge of C# and developed simple automation utilities integrated with batch scripts.
+3. Learned file handling, automation workflows, and debugging processes.
+4. Worked on automation enhancements and executable generation tasks.
+
+### Topics Covered
+
+1. Introduction to the NEOS project and workflow.
+2. Worked on converting text file statements into PDF statements using C# and batch scripts.
+3. Learned debugging techniques for C# applications and batch scripts.
+4. Developed sample automation tasks using C# and automated execution through batch scripts.
+5. Performed enhancements such as creating executables for converting SYSLOG files into PDF format.
+6. Learned exception handling and logging mechanisms in automation programs.
+7. Understood production support and issue resolution activities.
+
+### Tools / Technologies Used
+
+* C#
+* VBScript
+* Batch Scripting
+* .NET Framework 4.8
+
+### Learning Outcomes
+
+* Developed understanding of automation frameworks and batch execution processes.
+* Improved debugging, file handling, and scripting knowledge.
+
+---
+
+# CBA
+
+### Comments
+
+1. Gained KT on Excel VBA Macros for report creation, automation, and generation.
+2. Developed automated Excel macro-based reports by importing SAP BI data and converting records into text files.
+3. Worked on report enhancements and automation improvements based on business requirements.
+4. Learned data transformation and automation workflows for enterprise reporting.
+
+### Topics Covered
+
+1. Introduction to the CBA project and reporting flow.
+2. Learned Excel VBA Macros for automating data processing and report formatting.
+3. Created automated CBA reports using Excel Macros for weekly data generation.
+4. Worked on enhancements and modifications in existing macro-based reports as per user requirements.
+5. Generated SAP BI reports for macro-driven automation processes.
+6. Learned data validation, debugging, and testing processes for macro automation.
+7. Understood end-to-end report automation and data transformation workflows.
+
+### Tools / Technologies Used
+
+* Excel VBA Macros
+* SAP BI
+* SQL
+
+### Learning Outcomes
+
+* Developed knowledge in Excel-based automation and reporting processes.
+* Improved understanding of enterprise report generation and macro-based automation.
+
+---
+
+# Additional Skills & Knowledge Gained
+
+### Technical Skills
+
+* SQL Query Optimization
+* Oracle SQL
+* Report Validation & Testing
+* File Handling in C#
+* Exception Handling
+* Debugging Techniques
+* Excel Automation
+* Batch Job Automation
+* VBA Macro Development
+* Production Support Activities
+
+### Process Knowledge
+
+* Requirement Analysis
+* Defect Fixing & Enhancements
+* User Requirement Understanding
+* Documentation Preparation
+* Automation Workflow Understanding
+* SDLC Basics
+* User Acceptance Testing (UAT)
+
+---
+
+# Suggestions to Add in Excel
+
+You can add these additional columns for a more professional format:
+
+| Column Name           | Details                                      |
+| --------------------- | -------------------------------------------- |
+| Status                | Completed / Ongoing                          |
+| Duration              | Training duration                            |
+| Key Contributions     | Tasks completed independently                |
+| Reviewer / Mentor     | KT provider or reviewer                      |
+| Challenges Faced      | Debugging, automation issues, etc.           |
+| Improvements Achieved | Time-saving automation or enhancement impact |
