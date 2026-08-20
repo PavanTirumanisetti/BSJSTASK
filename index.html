@@ -1,34 +1,231 @@
-using System;
-using System.Data;
-using Oracle.ManagedDataAccess.Client;
-using System.Configuration;
+Option Explicit
 
-namespace CBA
-{
-    public partial class Contact : System.Web.UI.Page
-    {
-        protected void Page_Load(object sender, EventArgs e)
-        {
-            if (!IsPostBack)
-            {
-                LoadData();
-            }
-        }
-
-        private void LoadData()
-        {
-            string connStr = ConfigurationManager.ConnectionStrings["OracleDB"].ConnectionString;
-
-            using (OracleConnection conn = new OracleConnection(connStr))
-            {
-                string query = "SELECT Id, Name, Position, Department FROM Employees";
-                OracleDataAdapter adapter = new OracleDataAdapter(query, conn);
-                DataTable dt = new DataTable();
-                adapter.Fill(dt);
-
-                GridView1.DataSource = dt;
-                GridView1.DataBind();
-            }
-        }
-    }
-}
+Sub PopulateTransactionData()
+    '==========================================================================
+    ' Macro: PopulateTransactionData
+    ' Purpose: Dynamically populate the "Transaction Data" sheet from
+    '          sheets "2139" and "2128" using efficient Dictionary lookup.
+    '==========================================================================
+    
+    Dim wsTD As Worksheet
+    Dim ws2139 As Worksheet
+    Dim ws2128 As Worksheet
+    Dim dictLookup As Object          ' Scripting.Dictionary
+    Dim lastRow2139 As Long
+    Dim lastRow2128 As Long
+    Dim lastCol2128 As Long
+    Dim i As Long
+    Dim destRow As Long
+    Dim refKey As Variant
+    Dim matchedAM As Variant
+    Dim matchedBJ As Variant
+    Dim recordsProcessed As Long
+    Dim clearRange As Range
+    
+    On Error GoTo ErrorHandler
+    
+    '--------------------------------------------------------------------------
+    ' 1. Validate that required worksheets exist
+    '--------------------------------------------------------------------------
+    On Error Resume Next
+    Set wsTD = ThisWorkbook.Worksheets("Transaction Data")
+    Set ws2139 = ThisWorkbook.Worksheets("2139")
+    Set ws2128 = ThisWorkbook.Worksheets("2128")
+    On Error GoTo ErrorHandler
+    
+    If wsTD Is Nothing Then
+        MsgBox "Worksheet 'Transaction Data' not found." & vbCrLf & _
+               "Please ensure the sheet exists and is named exactly 'Transaction Data'.", _
+               vbCritical, "Missing Worksheet"
+        Exit Sub
+    End If
+    
+    If ws2139 Is Nothing Then
+        MsgBox "Worksheet '2139' not found." & vbCrLf & _
+               "Please ensure the sheet exists and is named exactly '2139'.", _
+               vbCritical, "Missing Worksheet"
+        Exit Sub
+    End If
+    
+    If ws2128 Is Nothing Then
+        MsgBox "Worksheet '2128' not found." & vbCrLf & _
+               "Please ensure the sheet exists and is named exactly '2128'.", _
+               vbCritical, "Missing Worksheet"
+        Exit Sub
+    End If
+    
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    '--------------------------------------------------------------------------
+    ' 2. Clear previously populated data in Transaction Data (Row 6 onward, B:L)
+    '    Formatting, headers (Rows 1-5) and other properties are preserved.
+    '--------------------------------------------------------------------------
+    lastRow2139 = wsTD.Cells(wsTD.Rows.Count, "B").End(xlUp).Row
+    If lastRow2139 < 6 Then lastRow2139 = 6
+    
+    ' Also check other columns in case Sr.No. is empty but data exists
+    Dim maxClearRow As Long
+    maxClearRow = Application.WorksheetFunction.Max( _
+                    wsTD.Cells(wsTD.Rows.Count, "B").End(xlUp).Row, _
+                    wsTD.Cells(wsTD.Rows.Count, "C").End(xlUp).Row, _
+                    wsTD.Cells(wsTD.Rows.Count, "D").End(xlUp).Row, _
+                    wsTD.Cells(wsTD.Rows.Count, "F").End(xlUp).Row, _
+                    wsTD.Cells(wsTD.Rows.Count, "L").End(xlUp).Row)
+    
+    If maxClearRow >= 6 Then
+        Set clearRange = wsTD.Range("B6:L" & maxClearRow)
+        clearRange.ClearContents          ' Clears values only – formatting stays
+    End If
+    
+    '--------------------------------------------------------------------------
+    ' 3. Determine last populated row in source sheet 2139 (data starts Row 5)
+    '--------------------------------------------------------------------------
+    lastRow2139 = ws2139.Cells(ws2139.Rows.Count, "B").End(xlUp).Row
+    If lastRow2139 < 5 Then
+        MsgBox "No data found in sheet '2139' (starting from Row 5).", _
+               vbInformation, "No Data"
+        GoTo CleanExit
+    End If
+    
+    '--------------------------------------------------------------------------
+    ' 4. Build efficient Dictionary lookup from sheet 2128
+    '    Key   = Column L  (FIELD_20)
+    '    Item  = Array(Column AM value, Column BJ value)
+    '--------------------------------------------------------------------------
+    Set dictLookup = CreateObject("Scripting.Dictionary")
+    dictLookup.CompareMode = vbTextCompare          ' Case-insensitive matching
+    
+    lastRow2128 = ws2128.Cells(ws2128.Rows.Count, "L").End(xlUp).Row
+    
+    If lastRow2128 >= 5 Then
+        Dim keyVal As Variant
+        Dim amVal As Variant
+        Dim bjVal As Variant
+        
+        For i = 5 To lastRow2128
+            keyVal = ws2128.Cells(i, "L").Value
+            
+            ' Skip blank keys
+            If Not IsEmpty(keyVal) And Trim(CStr(keyVal)) <> "" Then
+                ' Store only the first occurrence if duplicates exist
+                If Not dictLookup.Exists(CStr(keyVal)) Then
+                    amVal = ws2128.Cells(i, "AM").Value   ' Corresponding Bank
+                    bjVal = ws2128.Cells(i, "BJ").Value   ' Amount
+                    
+                    dictLookup.Add CStr(keyVal), Array(amVal, bjVal)
+                End If
+            End If
+        Next i
+    End If
+    
+    '--------------------------------------------------------------------------
+    ' 5. Populate Transaction Data starting at Row 6
+    '--------------------------------------------------------------------------
+    destRow = 6
+    recordsProcessed = 0
+    
+    For i = 5 To lastRow2139
+        ' Skip completely blank rows in 2139 (based on key column B)
+        refKey = ws2139.Cells(i, "B").Value
+        If IsEmpty(refKey) Or Trim(CStr(refKey)) = "" Then
+            GoTo NextSourceRow
+        End If
+        
+        '----- Column B : Sequential Sr. No. -----
+        wsTD.Cells(destRow, "B").Value = recordsProcessed + 1
+        
+        '----- Column C : Transfer Date  (2139!C) -----
+        If Not IsEmpty(ws2139.Cells(i, "C").Value) Then
+            wsTD.Cells(destRow, "C").Value = ws2139.Cells(i, "C").Value
+        End If
+        
+        '----- Column D : Customer Name  (2139!D) -----
+        If Not IsEmpty(ws2139.Cells(i, "D").Value) Then
+            wsTD.Cells(destRow, "D").Value = ws2139.Cells(i, "D").Value
+        End If
+        
+        '----- Column E : Customer Type  (static) -----
+        wsTD.Cells(destRow, "E").Value = "Corporate"
+        
+        '----- Column F : Beneficiary Name  (2139!E) -----
+        If Not IsEmpty(ws2139.Cells(i, "E").Value) Then
+            wsTD.Cells(destRow, "F").Value = ws2139.Cells(i, "E").Value
+        End If
+        
+        '----- Column G : Beneficiary Type  → leave blank -----
+        ' (intentionally left empty)
+        
+        '----- Column H : Beneficiary Country  (2139!F) -----
+        If Not IsEmpty(ws2139.Cells(i, "F").Value) Then
+            wsTD.Cells(destRow, "H").Value = ws2139.Cells(i, "F").Value
+        End If
+        
+        '----- Columns I & L : Lookup from 2128 using 2139!B = 2128!L -----
+        matchedAM = Empty
+        matchedBJ = Empty
+        
+        If dictLookup.Exists(CStr(refKey)) Then
+            matchedAM = dictLookup(CStr(refKey))(0)   ' 2128!AM
+            matchedBJ = dictLookup(CStr(refKey))(1)   ' 2128!BJ
+        End If
+        
+        ' Column I – Corresponding Bank
+        If Not IsEmpty(matchedAM) Then
+            wsTD.Cells(destRow, "I").Value = matchedAM
+        End If
+        
+        ' Column L – Amount
+        If Not IsEmpty(matchedBJ) Then
+            wsTD.Cells(destRow, "L").Value = matchedBJ
+        End If
+        
+        '----- Column J : Original Currency  (2139!H) -----
+        If Not IsEmpty(ws2139.Cells(i, "H").Value) Then
+            wsTD.Cells(destRow, "J").Value = ws2139.Cells(i, "H").Value
+        End If
+        
+        '----- Column K : Amount (Original Currency)  (2139!I) -----
+        If Not IsEmpty(ws2139.Cells(i, "I").Value) Then
+            wsTD.Cells(destRow, "K").Value = ws2139.Cells(i, "I").Value
+        End If
+        
+        recordsProcessed = recordsProcessed + 1
+        destRow = destRow + 1
+        
+NextSourceRow:
+    Next i
+    
+    '--------------------------------------------------------------------------
+    ' 6. Completion message
+    '--------------------------------------------------------------------------
+    MsgBox "Transaction Data populated successfully." & vbCrLf & _
+           "Total records processed: " & recordsProcessed, _
+           vbInformation, "Process Complete"
+    
+CleanExit:
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    Set dictLookup = Nothing
+    Set wsTD = Nothing
+    Set ws2139 = Nothing
+    Set ws2128 = Nothing
+    Exit Sub
+    
+ErrorHandler:
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    MsgBox "An unexpected error occurred:" & vbCrLf & _
+           "Error " & Err.Number & ": " & Err.Description, _
+           vbCritical, "Macro Error"
+    
+    Set dictLookup = Nothing
+    Set wsTD = Nothing
+    Set ws2139 = Nothing
+    Set ws2128 = Nothing
+End Sub
