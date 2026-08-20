@@ -1,15 +1,220 @@
-<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="Contact.aspx.cs" Inherits="CBA.Contact" %>
+Option Explicit
 
-<!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml">
-<head runat="server">
-    <title>Oracle Employee List</title>
-</head>
-<body>
-    <form id="form1" runat="server">
-        <div style="margin: 40px;">
-            <asp:GridView ID="GridView1" runat="server" AutoGenerateColumns="true" />
-        </div>
-    </form>
-</body>
-</html>
+Sub PopulateTransactionData()
+    '==========================================================================
+    ' Macro: PopulateTransactionData
+    ' Purpose: Populate "Transaction Data" from sheets "2139" & "2128"
+    '          while strictly preserving the template formatting.
+    '==========================================================================
+    
+    Dim wsTD As Worksheet
+    Dim ws2139 As Worksheet
+    Dim ws2128 As Worksheet
+    Dim dictLookup As Object
+    Dim lastRow2139 As Long
+    Dim lastRow2128 As Long
+    Dim maxClearRow As Long
+    Dim i As Long
+    Dim destRow As Long
+    Dim refKey As Variant
+    Dim matchedAM As Variant
+    Dim matchedBJ As Variant
+    Dim recordsProcessed As Long
+    
+    On Error GoTo ErrorHandler
+    
+    '--------------------------------------------------------------------------
+    ' 1. Validate required worksheets
+    '--------------------------------------------------------------------------
+    On Error Resume Next
+    Set wsTD = ThisWorkbook.Worksheets("Transaction Data")
+    Set ws2139 = ThisWorkbook.Worksheets("2139")
+    Set ws2128 = ThisWorkbook.Worksheets("2128")
+    On Error GoTo ErrorHandler
+    
+    If wsTD Is Nothing Then
+        MsgBox "Worksheet 'Transaction Data' not found." & vbCrLf & _
+               "Please ensure the sheet name is exactly 'Transaction Data'.", _
+               vbCritical, "Missing Worksheet"
+        Exit Sub
+    End If
+    If ws2139 Is Nothing Then
+        MsgBox "Worksheet '2139' not found." & vbCrLf & _
+               "Please ensure the sheet name is exactly '2139'.", _
+               vbCritical, "Missing Worksheet"
+        Exit Sub
+    End If
+    If ws2128 Is Nothing Then
+        MsgBox "Worksheet '2128' not found." & vbCrLf & _
+               "Please ensure the sheet name is exactly '2128'.", _
+               vbCritical, "Missing Worksheet"
+        Exit Sub
+    End If
+    
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    '--------------------------------------------------------------------------
+    ' 2. Clear ONLY content from previous run (Row 6 onward, columns B:L)
+    '    All formatting, colours, borders, number formats & data validation stay
+    '--------------------------------------------------------------------------
+    maxClearRow = Application.WorksheetFunction.Max( _
+                    wsTD.Cells(wsTD.Rows.Count, "B").End(xlUp).Row, _
+                    wsTD.Cells(wsTD.Rows.Count, "C").End(xlUp).Row, _
+                    wsTD.Cells(wsTD.Rows.Count, "D").End(xlUp).Row, _
+                    wsTD.Cells(wsTD.Rows.Count, "F").End(xlUp).Row, _
+                    wsTD.Cells(wsTD.Rows.Count, "L").End(xlUp).Row)
+    
+    If maxClearRow < 6 Then maxClearRow = 6
+    wsTD.Range("B6:L" & maxClearRow).ClearContents
+    
+    '--------------------------------------------------------------------------
+    ' 3. Find last data row in 2139 (data starts at row 5, key = column B = REF)
+    '--------------------------------------------------------------------------
+    lastRow2139 = ws2139.Cells(ws2139.Rows.Count, "B").End(xlUp).Row
+    If lastRow2139 < 5 Then
+        MsgBox "No data found in sheet '2139' (expected from Row 5).", vbInformation, "No Data"
+        GoTo CleanExit
+    End If
+    
+    '--------------------------------------------------------------------------
+    ' 4. Build fast Dictionary lookup from 2128
+    '    Key = Column L (FIELD_20)
+    '    Item = Array(Column AM = Corresponding Bank, Column BJ = Amount)
+    '--------------------------------------------------------------------------
+    Set dictLookup = CreateObject("Scripting.Dictionary")
+    dictLookup.CompareMode = vbTextCompare
+    
+    lastRow2128 = ws2128.Cells(ws2128.Rows.Count, "L").End(xlUp).Row
+    
+    If lastRow2128 >= 5 Then
+        Dim keyVal As Variant
+        For i = 5 To lastRow2128
+            keyVal = ws2128.Cells(i, "L").Value
+            If Not IsEmpty(keyVal) And Len(Trim(CStr(keyVal))) > 0 Then
+                If Not dictLookup.Exists(CStr(keyVal)) Then
+                    dictLookup.Add CStr(keyVal), _
+                        Array(ws2128.Cells(i, "AM").Value, _
+                              ws2128.Cells(i, "BJ").Value)
+                End If
+            End If
+        Next i
+    End If
+    
+    '--------------------------------------------------------------------------
+    ' 5. Populate Transaction Data (start writing at Row 6)
+    '--------------------------------------------------------------------------
+    destRow = 6
+    recordsProcessed = 0
+    
+    For i = 5 To lastRow2139
+        refKey = ws2139.Cells(i, "B").Value          ' REF
+        
+        ' Skip completely blank key rows
+        If IsEmpty(refKey) Or Len(Trim(CStr(refKey))) = 0 Then
+            GoTo NextSourceRow
+        End If
+        
+        ' B – Sequential Sr. No.
+        wsTD.Cells(destRow, "B").Value = recordsProcessed + 1
+        
+        ' C – Transfer Date  ← 2139 Column A (Operation Date)
+        If Not IsEmpty(ws2139.Cells(i, "A").Value) Then
+            wsTD.Cells(destRow, "C").Value = ws2139.Cells(i, "A").Value
+        End If
+        
+        ' D – Customer Name  ← 2139 Column D (Remitter Name)
+        If Not IsEmpty(ws2139.Cells(i, "D").Value) Then
+            wsTD.Cells(destRow, "D").Value = ws2139.Cells(i, "D").Value
+        End If
+        
+        ' E – Customer Type (static)
+        wsTD.Cells(destRow, "E").Value = "Corporate"
+        
+        ' F – Beneficiary Name  ← 2139 Column E
+        If Not IsEmpty(ws2139.Cells(i, "E").Value) Then
+            wsTD.Cells(destRow, "F").Value = ws2139.Cells(i, "E").Value
+        End If
+        
+        ' G – Beneficiary Type → left blank (as required)
+        
+        ' H – Beneficiary Country  ← 2139 Column F
+        If Not IsEmpty(ws2139.Cells(i, "F").Value) Then
+            wsTD.Cells(destRow, "H").Value = ws2139.Cells(i, "F").Value
+        End If
+        
+        ' I & L – Lookup from 2128 (key = 2139!B = 2128!L)
+        matchedAM = Empty
+        matchedBJ = Empty
+        If dictLookup.Exists(CStr(refKey)) Then
+            matchedAM = dictLookup(CStr(refKey))(0)   ' 2128!AM
+            matchedBJ = dictLookup(CStr(refKey))(1)   ' 2128!BJ
+        End If
+        
+        If Not IsEmpty(matchedAM) Then
+            wsTD.Cells(destRow, "I").Value = matchedAM   ' Corresponding Bank
+        End If
+        If Not IsEmpty(matchedBJ) Then
+            wsTD.Cells(destRow, "L").Value = matchedBJ   ' Amount
+        End If
+        
+        ' J – Original Currency  ← 2139 Column H (PAYMENT_CCY)
+        If Not IsEmpty(ws2139.Cells(i, "H").Value) Then
+            wsTD.Cells(destRow, "J").Value = ws2139.Cells(i, "H").Value
+        End If
+        
+        ' K – Amount (Original Currency)  ← 2139 Column I (PAYMENT_AMOUNT)
+        If Not IsEmpty(ws2139.Cells(i, "I").Value) Then
+            wsTD.Cells(destRow, "K").Value = ws2139.Cells(i, "I").Value
+        End If
+        
+        recordsProcessed = recordsProcessed + 1
+        destRow = destRow + 1
+        
+NextSourceRow:
+    Next i
+    
+    '--------------------------------------------------------------------------
+    ' 6. Apply the exact template formatting from Row 6 to ALL data rows
+    '    (this is the key fix so every row follows the template colours,
+    '     borders, number formats, fonts, etc.)
+    '--------------------------------------------------------------------------
+    If recordsProcessed > 0 Then
+        wsTD.Range("B6:L6").Copy
+        wsTD.Range("B6:L" & (5 + recordsProcessed)).PasteSpecial Paste:=xlPasteFormats
+        Application.CutCopyMode = False
+    End If
+    
+    '--------------------------------------------------------------------------
+    ' 7. Done
+    '--------------------------------------------------------------------------
+    MsgBox "Transaction Data populated successfully." & vbCrLf & _
+           "Total records processed: " & recordsProcessed, _
+           vbInformation, "Process Complete"
+    
+CleanExit:
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    Set dictLookup = Nothing
+    Set wsTD = Nothing
+    Set ws2139 = Nothing
+    Set ws2128 = Nothing
+    Exit Sub
+    
+ErrorHandler:
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    MsgBox "An unexpected error occurred:" & vbCrLf & _
+           "Error " & Err.Number & ": " & Err.Description, _
+           vbCritical, "Macro Error"
+    
+    Set dictLookup = Nothing
+    Set wsTD = Nothing
+    Set ws2139 = Nothing
+    Set ws2128 = Nothing
+End Sub
