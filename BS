@@ -1,146 +1,204 @@
-# Training Summary
+Option Explicit
 
-* Completed Knowledge Transfer (KT) sessions across SAP BI, NEOS, and CBA projects.
-* Gained hands-on experience in SAP BI reporting, SQL querying, Excel VBA Macros, C#, VBScript, and Batch Automation.
-* Worked on report creation, automation utilities, debugging, data transformation, and enhancement activities.
-* Developed understanding of enterprise reporting workflows, automation processes, and production support activities.
-* Improved technical skills in report validation, requirement analysis, debugging, and process automation.
+Sub PopulateTopSummary()
+    '==========================================================================
+    ' Macro: PopulateTopSummary
+    ' Purpose: Populate specific cells in "Top Summary" sheet from
+    '          "Data Sorting FX Seller" and "Data Sorting FX Buyer"
+    '==========================================================================
+    
+    Dim wsTop As Worksheet
+    Dim wsSeller As Worksheet
+    Dim wsBuyer As Worksheet
+    
+    Dim lastRowSeller As Long
+    Dim lastRowBuyer As Long
+    Dim r As Long
+    Dim valueColSeller As Long
+    Dim valueColBuyer As Long
+    
+    Dim qcbSellerValue As Variant
+    Dim qcbBuyerValue As Variant
+    Dim grandTotalSeller As Variant
+    Dim grandTotalBuyer As Variant
+    
+    On Error GoTo ErrorHandler
+    
+    '--------------------------------------------------------------------------
+    ' 1. Validate required worksheets
+    '--------------------------------------------------------------------------
+    On Error Resume Next
+    Set wsTop = ThisWorkbook.Worksheets("Top Summary")
+    Set wsSeller = ThisWorkbook.Worksheets("Data Sorting FX Seller")
+    Set wsBuyer = ThisWorkbook.Worksheets("Data Sorting FX Buyer")
+    On Error GoTo ErrorHandler
+    
+    If wsTop Is Nothing Then
+        MsgBox "Worksheet 'Top Summary' not found." & vbCrLf & _
+               "Please ensure the sheet name is exactly 'Top Summary'.", _
+               vbCritical, "Missing Worksheet"
+        Exit Sub
+    End If
+    
+    If wsSeller Is Nothing Then
+        MsgBox "Worksheet 'Data Sorting FX Seller' not found." & vbCrLf & _
+               "Please ensure the sheet name is exactly 'Data Sorting FX Seller'.", _
+               vbCritical, "Missing Worksheet"
+        Exit Sub
+    End If
+    
+    If wsBuyer Is Nothing Then
+        MsgBox "Worksheet 'Data Sorting FX Buyer' not found." & vbCrLf & _
+               "Please ensure the sheet name is exactly 'Data Sorting FX Buyer'.", _
+               vbCritical, "Missing Worksheet"
+        Exit Sub
+    End If
+    
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.EnableEvents = False
+    
+    '--------------------------------------------------------------------------
+    ' 2. Detect the Value / Total column dynamically for each sheet
+    '    (looks for the first numeric header or first numeric data column
+    '     after Column B – works for most summary layouts)
+    '--------------------------------------------------------------------------
+    valueColSeller = DetectValueColumn(wsSeller)
+    valueColBuyer = DetectValueColumn(wsBuyer)
+    
+    '--------------------------------------------------------------------------
+    ' 3. Find last used rows
+    '--------------------------------------------------------------------------
+    lastRowSeller = wsSeller.Cells(wsSeller.Rows.Count, "B").End(xlUp).Row
+    lastRowBuyer = wsBuyer.Cells(wsBuyer.Rows.Count, "B").End(xlUp).Row
+    
+    '--------------------------------------------------------------------------
+    ' 4. Search for "Qatar Central Bank" and "Grand Total"
+    '--------------------------------------------------------------------------
+    qcbSellerValue = Empty
+    qcbBuyerValue = Empty
+    grandTotalSeller = Empty
+    grandTotalBuyer = Empty
+    
+    '--- Seller sheet ---
+    For r = 1 To lastRowSeller
+        If Trim(CStr(wsSeller.Cells(r, "B").Value)) = "Qatar Central Bank" Then
+            qcbSellerValue = wsSeller.Cells(r, valueColSeller).Value
+        End If
+        If Trim(CStr(wsSeller.Cells(r, "B").Value)) = "Grand Total" Then
+            grandTotalSeller = wsSeller.Cells(r, valueColSeller).Value
+        End If
+    Next r
+    
+    '--- Buyer sheet ---
+    For r = 1 To lastRowBuyer
+        If Trim(CStr(wsBuyer.Cells(r, "B").Value)) = "Qatar Central Bank" Then
+            qcbBuyerValue = wsBuyer.Cells(r, valueColBuyer).Value
+        End If
+        If Trim(CStr(wsBuyer.Cells(r, "B").Value)) = "Grand Total" Then
+            grandTotalBuyer = wsBuyer.Cells(r, valueColBuyer).Value
+        End If
+    Next r
+    
+    '--------------------------------------------------------------------------
+    ' 5. Write values to Top Summary (only the 4 required cells)
+    '    Formatting of the sheet is fully preserved
+    '--------------------------------------------------------------------------
+    
+    ' B5 – USD from QCB / Seller
+    If Not IsEmpty(qcbSellerValue) And IsNumeric(qcbSellerValue) Then
+        wsTop.Range("B5").Value = CDbl(qcbSellerValue)
+    Else
+        wsTop.Range("B5").Value = ""          ' leave blank if not found
+    End If
+    
+    ' B6 – USD to QCB / Buyer
+    If Not IsEmpty(qcbBuyerValue) And IsNumeric(qcbBuyerValue) Then
+        wsTop.Range("B6").Value = CDbl(qcbBuyerValue)
+    Else
+        wsTop.Range("B6").Value = ""
+    End If
+    
+    ' B12 – Total Inflow USD (Grand Total Seller)
+    If Not IsEmpty(grandTotalSeller) And IsNumeric(grandTotalSeller) Then
+        wsTop.Range("B12").Value = CDbl(grandTotalSeller)
+    Else
+        wsTop.Range("B12").Value = ""
+    End If
+    
+    ' B13 – Total Outflow USD (Grand Total Buyer)
+    If Not IsEmpty(grandTotalBuyer) And IsNumeric(grandTotalBuyer) Then
+        wsTop.Range("B13").Value = CDbl(grandTotalBuyer)
+    Else
+        wsTop.Range("B13").Value = ""
+    End If
+    
+    '--------------------------------------------------------------------------
+    ' 6. Completion message
+    '--------------------------------------------------------------------------
+    MsgBox "Top Summary populated successfully." & vbCrLf & vbCrLf & _
+           "B5  (QCB Seller)   : " & IIf(IsEmpty(qcbSellerValue), "Not found", qcbSellerValue) & vbCrLf & _
+           "B6  (QCB Buyer)    : " & IIf(IsEmpty(qcbBuyerValue), "Not found", qcbBuyerValue) & vbCrLf & _
+           "B12 (Grand Total Seller): " & IIf(IsEmpty(grandTotalSeller), "Not found", grandTotalSeller) & vbCrLf & _
+           "B13 (Grand Total Buyer) : " & IIf(IsEmpty(grandTotalBuyer), "Not found", grandTotalBuyer), _
+           vbInformation, "Top Summary Updated"
+    
+CleanExit:
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    Set wsTop = Nothing
+    Set wsSeller = Nothing
+    Set wsBuyer = Nothing
+    Exit Sub
+    
+ErrorHandler:
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.EnableEvents = True
+    
+    MsgBox "An unexpected error occurred:" & vbCrLf & _
+           "Error " & Err.Number & ": " & Err.Description, _
+           vbCritical, "Macro Error"
+    
+    Set wsTop = Nothing
+    Set wsSeller = Nothing
+    Set wsBuyer = Nothing
+End Sub
 
----
-
-# SAP BI
-
-### Comments
-
-1. Gained knowledge transfer (KT) on SAP BI report creation, enhancement, and maintenance using SQL queries for data extraction.
-2. Learned to analyze and retrieve data from SAP BI for report generation and modifications.
-3. Acquired understanding of report validation, testing, and data accuracy checks.
-4. Worked on report enhancements based on user and business requirements.
-
-### Topics Covered
-
-1. Introduction to SAP BI architecture and reporting concepts.
-2. Learned about Universes, View Tables, and data mapping between universes.
-3. Created and enhanced BI reports by adding objects and SQL-based logic.
-4. Worked on report formatting, enhancements, and modifications based on business requirements.
-5. Learned SQL query optimization and debugging techniques.
-6. Understood report validation, testing, and defect fixing activities.
-7. Gained exposure to requirement analysis and production support activities.
-
-### Tools / Technologies Used
-
-* SAP BI
-* SQL
-* Oracle SQL
-
-### Learning Outcomes
-
-* Developed understanding of enterprise reporting systems and data analysis workflows.
-* Improved SQL querying and debugging skills for report development.
-
----
-
-# NEOS
-
-### Comments
-
-1. Received KT on VBScript and batch scripting for task automation.
-2. Acquired knowledge of C# and developed simple automation utilities integrated with batch scripts.
-3. Learned file handling, automation workflows, and debugging processes.
-4. Worked on automation enhancements and executable generation tasks.
-
-### Topics Covered
-
-1. Introduction to the NEOS project and workflow.
-2. Worked on converting text file statements into PDF statements using C# and batch scripts.
-3. Learned debugging techniques for C# applications and batch scripts.
-4. Developed sample automation tasks using C# and automated execution through batch scripts.
-5. Performed enhancements such as creating executables for converting SYSLOG files into PDF format.
-6. Learned exception handling and logging mechanisms in automation programs.
-7. Understood production support and issue resolution activities.
-
-### Tools / Technologies Used
-
-* C#
-* VBScript
-* Batch Scripting
-* .NET Framework 4.8
-
-### Learning Outcomes
-
-* Developed understanding of automation frameworks and batch execution processes.
-* Improved debugging, file handling, and scripting knowledge.
-
----
-
-# CBA
-
-### Comments
-
-1. Gained KT on Excel VBA Macros for report creation, automation, and generation.
-2. Developed automated Excel macro-based reports by importing SAP BI data and converting records into text files.
-3. Worked on report enhancements and automation improvements based on business requirements.
-4. Learned data transformation and automation workflows for enterprise reporting.
-
-### Topics Covered
-
-1. Introduction to the CBA project and reporting flow.
-2. Learned Excel VBA Macros for automating data processing and report formatting.
-3. Created automated CBA reports using Excel Macros for weekly data generation.
-4. Worked on enhancements and modifications in existing macro-based reports as per user requirements.
-5. Generated SAP BI reports for macro-driven automation processes.
-6. Learned data validation, debugging, and testing processes for macro automation.
-7. Understood end-to-end report automation and data transformation workflows.
-
-### Tools / Technologies Used
-
-* Excel VBA Macros
-* SAP BI
-* SQL
-
-### Learning Outcomes
-
-* Developed knowledge in Excel-based automation and reporting processes.
-* Improved understanding of enterprise report generation and macro-based automation.
-
----
-
-# Additional Skills & Knowledge Gained
-
-### Technical Skills
-
-* SQL Query Optimization
-* Oracle SQL
-* Report Validation & Testing
-* File Handling in C#
-* Exception Handling
-* Debugging Techniques
-* Excel Automation
-* Batch Job Automation
-* VBA Macro Development
-* Production Support Activities
-
-### Process Knowledge
-
-* Requirement Analysis
-* Defect Fixing & Enhancements
-* User Requirement Understanding
-* Documentation Preparation
-* Automation Workflow Understanding
-* SDLC Basics
-* User Acceptance Testing (UAT)
-
----
-
-# Suggestions to Add in Excel
-
-You can add these additional columns for a more professional format:
-
-| Column Name           | Details                                      |
-| --------------------- | -------------------------------------------- |
-| Status                | Completed / Ongoing                          |
-| Duration              | Training duration                            |
-| Key Contributions     | Tasks completed independently                |
-| Reviewer / Mentor     | KT provider or reviewer                      |
-| Challenges Faced      | Debugging, automation issues, etc.           |
-| Improvements Achieved | Time-saving automation or enhancement impact |
+'==============================================================================
+' Helper function: Detect the column that contains the numeric totals
+' Looks from Column C rightward and returns the first column that has
+' numeric values (typical for summary sheets).
+'==============================================================================
+Private Function DetectValueColumn(ws As Worksheet) As Long
+    Dim col As Long
+    Dim lastRow As Long
+    Dim r As Long
+    Dim numericCount As Long
+    
+    lastRow = ws.Cells(ws.Rows.Count, "B").End(xlUp).Row
+    If lastRow < 2 Then
+        DetectValueColumn = 3          ' default to Column C
+        Exit Function
+    End If
+    
+    ' Check columns C to J (most summary sheets keep totals here)
+    For col = 3 To 10
+        numericCount = 0
+        For r = 1 To Application.Min(lastRow, 30)   ' sample first 30 rows
+            If IsNumeric(ws.Cells(r, col).Value) And Not IsEmpty(ws.Cells(r, col).Value) Then
+                numericCount = numericCount + 1
+            End If
+        Next r
+        
+        If numericCount >= 2 Then      ' found a column with multiple numbers
+            DetectValueColumn = col
+            Exit Function
+        End If
+    Next col
+    
+    ' Fallback
+    DetectValueColumn = 3              ' Column C
+End Function
