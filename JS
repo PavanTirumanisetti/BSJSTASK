@@ -1,10 +1,23 @@
-CREATE TABLE Employees (
-    Id NUMBER PRIMARY KEY,
-    Name NVARCHAR2(100),
-    Position NVARCHAR2(100),
-    Department NVARCHAR2(100)
-);
-
-INSERT INTO Employees VALUES (1, 'Alice', 'Manager', 'HR');
-INSERT INTO Employees VALUES (2, 'Bob', 'Developer', 'IT');
-COMMIT;
+        recordsProcessed = recordsProcessed + 1
+        destRow = destRow + 1
+        
+NextSourceRow:
+    Next i
+    
+    '--------------------------------------------------------------------------
+    ' 5b. Apply template formatting from Row 6 to all data rows
+    '     (this makes every row follow the colours, borders, number formats
+    '      and overall look of the template)
+    '--------------------------------------------------------------------------
+    If recordsProcessed > 0 Then
+        wsTD.Range("B6:L6").Copy
+        wsTD.Range("B6:L" & (5 + recordsProcessed)).PasteSpecial Paste:=xlPasteFormats
+        Application.CutCopyMode = False
+    End If
+    
+    '--------------------------------------------------------------------------
+    ' 6. Completion message
+    '--------------------------------------------------------------------------
+    MsgBox "Transaction Data populated successfully." & vbCrLf & _
+           "Total records processed: " & recordsProcessed, _
+           vbInformation, "Process Complete"
