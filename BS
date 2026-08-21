@@ -1,204 +1,209 @@
 Option Explicit
 
-Sub PopulateTopSummary()
-    '==========================================================================
-    ' Macro: PopulateTopSummary
-    ' Purpose: Populate specific cells in "Top Summary" sheet from
-    '          "Data Sorting FX Seller" and "Data Sorting FX Buyer"
-    '==========================================================================
-    
+Sub Populate_TopSummary_Only()
+    Dim PVSheet As Worksheet
     Dim wsTop As Worksheet
-    Dim wsSeller As Worksheet
-    Dim wsBuyer As Worksheet
+    Dim LastRowSeller As Long, LastRowBuyer As Long
+    Dim LastColSeller As Long, LastColBuyer As Long
+    Dim i As Long, foundRow As Long
+    Dim MonthsCount As Integer
+    Dim EndofMonth As Date
+    Dim qcbSellerValue As Double, qcbBuyerValue As Double
+    Dim sellerGrandTotal As Double, buyerGrandTotal As Double
     
-    Dim lastRowSeller As Long
-    Dim lastRowBuyer As Long
-    Dim r As Long
-    Dim valueColSeller As Long
-    Dim valueColBuyer As Long
+    On Error GoTo ErrHandler
     
-    Dim qcbSellerValue As Variant
-    Dim qcbBuyerValue As Variant
-    Dim grandTotalSeller As Variant
-    Dim grandTotalBuyer As Variant
+    Set PVSheet = Worksheets("PivotTable")
+    Set wsTop = Worksheets("Top Summary")
     
-    On Error GoTo ErrorHandler
-    
-    '--------------------------------------------------------------------------
-    ' 1. Validate required worksheets
-    '--------------------------------------------------------------------------
-    On Error Resume Next
-    Set wsTop = ThisWorkbook.Worksheets("Top Summary")
-    Set wsSeller = ThisWorkbook.Worksheets("Data Sorting FX Seller")
-    Set wsBuyer = ThisWorkbook.Worksheets("Data Sorting FX Buyer")
-    On Error GoTo ErrorHandler
-    
-    If wsTop Is Nothing Then
-        MsgBox "Worksheet 'Top Summary' not found." & vbCrLf & _
-               "Please ensure the sheet name is exactly 'Top Summary'.", _
-               vbCritical, "Missing Worksheet"
-        Exit Sub
-    End If
-    
-    If wsSeller Is Nothing Then
-        MsgBox "Worksheet 'Data Sorting FX Seller' not found." & vbCrLf & _
-               "Please ensure the sheet name is exactly 'Data Sorting FX Seller'.", _
-               vbCritical, "Missing Worksheet"
-        Exit Sub
-    End If
-    
-    If wsBuyer Is Nothing Then
-        MsgBox "Worksheet 'Data Sorting FX Buyer' not found." & vbCrLf & _
-               "Please ensure the sheet name is exactly 'Data Sorting FX Buyer'.", _
-               vbCritical, "Missing Worksheet"
-        Exit Sub
-    End If
-    
+    Application.EnableEvents = False
+    Application.DisplayAlerts = False
     Application.ScreenUpdating = False
     Application.Calculation = xlCalculationManual
-    Application.EnableEvents = False
     
     '--------------------------------------------------------------------------
-    ' 2. Detect the Value / Total column dynamically for each sheet
-    '    (looks for the first numeric header or first numeric data column
-    '     after Column B – works for most summary layouts)
+    ' Clean temporary area
     '--------------------------------------------------------------------------
-    valueColSeller = DetectValueColumn(wsSeller)
-    valueColBuyer = DetectValueColumn(wsBuyer)
+    PVSheet.Range("AA:BZ").Delete
     
     '--------------------------------------------------------------------------
-    ' 3. Find last used rows
+    ' End-of-month (needed for projected amount – same as main macro)
     '--------------------------------------------------------------------------
-    lastRowSeller = wsSeller.Cells(wsSeller.Rows.Count, "B").End(xlUp).Row
-    lastRowBuyer = wsBuyer.Cells(wsBuyer.Rows.Count, "B").End(xlUp).Row
+    EndofMonth = DateAdd("d", -1, DateSerial(Year(Now), Month(Now), 1))
+    MonthsCount = Month(EndofMonth)
     
-    '--------------------------------------------------------------------------
-    ' 4. Search for "Qatar Central Bank" and "Grand Total"
-    '--------------------------------------------------------------------------
-    qcbSellerValue = Empty
-    qcbBuyerValue = Empty
-    grandTotalSeller = Empty
-    grandTotalBuyer = Empty
+    '==========================================================================
+    ' PREPARING SELLER DATA (AA area) – identical logic to main macro
+    '==========================================================================
+    PVSheet.Select
+    ActiveSheet.PivotTables("FxtPivotTable").PivotFields("DIRECTION").CurrentPage = "(All)"
+    With ActiveSheet.PivotTables("FxtPivotTable").PivotFields("DIRECTION")
+        .PivotItems("FX Seller").Visible = True
+        .PivotItems("FX Buyer").Visible = False
+    End With
     
-    '--- Seller sheet ---
-    For r = 1 To lastRowSeller
-        If Trim(CStr(wsSeller.Cells(r, "B").Value)) = "Qatar Central Bank" Then
-            qcbSellerValue = wsSeller.Cells(r, valueColSeller).Value
-        End If
-        If Trim(CStr(wsSeller.Cells(r, "B").Value)) = "Grand Total" Then
-            grandTotalSeller = wsSeller.Cells(r, valueColSeller).Value
-        End If
-    Next r
+    PVSheet.Columns("A:T").Copy
+    PVSheet.Columns("AA:AP").PasteSpecial Paste:=xlPasteValues
     
-    '--- Buyer sheet ---
-    For r = 1 To lastRowBuyer
-        If Trim(CStr(wsBuyer.Cells(r, "B").Value)) = "Qatar Central Bank" Then
-            qcbBuyerValue = wsBuyer.Cells(r, valueColBuyer).Value
-        End If
-        If Trim(CStr(wsBuyer.Cells(r, "B").Value)) = "Grand Total" Then
-            grandTotalBuyer = wsBuyer.Cells(r, valueColBuyer).Value
-        End If
-    Next r
+    PVSheet.Range("AA4") = "CLIENT NAME"
+    PVSheet.Range("AA1:AT3").Delete
+    PVSheet.Range("AA2:AT2").Delete
     
-    '--------------------------------------------------------------------------
-    ' 5. Write values to Top Summary (only the 4 required cells)
-    '    Formatting of the sheet is fully preserved
-    '--------------------------------------------------------------------------
-    
-    ' B5 – USD from QCB / Seller
-    If Not IsEmpty(qcbSellerValue) And IsNumeric(qcbSellerValue) Then
-        wsTop.Range("B5").Value = CDbl(qcbSellerValue)
-    Else
-        wsTop.Range("B5").Value = ""          ' leave blank if not found
+    LastRowSeller = PVSheet.Range("AA" & Rows.Count).End(xlUp).Row
+    If PVSheet.Range("AA" & LastRowSeller) = "Grand Total" Then
+        PVSheet.Range("AA" & LastRowSeller & ":AT" & LastRowSeller).Delete
+        LastRowSeller = LastRowSeller - 1
     End If
     
-    ' B6 – USD to QCB / Buyer
-    If Not IsEmpty(qcbBuyerValue) And IsNumeric(qcbBuyerValue) Then
-        wsTop.Range("B6").Value = CDbl(qcbBuyerValue)
-    Else
-        wsTop.Range("B6").Value = ""
+    i = 27
+    Do Until PVSheet.Cells(1, i) = "Grand Total" Or i > 50
+        i = i + 1
+    Loop
+    LastColSeller = i
+    
+    ' Optional projected column (kept for consistency)
+    For i = 2 To LastRowSeller
+        PVSheet.Cells(i, LastColSeller + 1).Value = (PVSheet.Cells(i, LastColSeller) * MonthsCount) / 12
+    Next i
+    PVSheet.Cells(1, LastColSeller + 1) = "PROJECTED AMOUNT"
+    
+    ' Sort descending (same as main macro)
+    PVSheet.Sort.SortFields.Clear
+    PVSheet.Sort.SortFields.Add Key:=Columns(LastColSeller), _
+        SortOn:=xlSortOnValues, Order:=xlDescending, DataOption:=xlSortNormal
+    With PVSheet.Sort
+        .SetRange Range("AA1:AT" & LastRowSeller)
+        .Header = xlYes
+        .MatchCase = False
+        .Orientation = xlTopToBottom
+        .SortMethod = xlPinYin
+        .Apply
+    End With
+    
+    '==========================================================================
+    ' PREPARING BUYER DATA (BA area) – identical logic to main macro
+    '==========================================================================
+    ActiveSheet.PivotTables("FxtPivotTable").PivotFields("DIRECTION").CurrentPage = "(All)"
+    With ActiveSheet.PivotTables("FxtPivotTable").PivotFields("DIRECTION")
+        .PivotItems("FX Buyer").Visible = True
+        .PivotItems("FX Seller").Visible = False
+    End With
+    
+    PVSheet.Columns("A:T").Copy
+    PVSheet.Range("BA1").PasteSpecial Paste:=xlPasteValues
+    
+    PVSheet.Range("BA4") = "CLIENT NAME"
+    PVSheet.Range("BA1:BT3").Delete
+    PVSheet.Range("BA2:BT2").Delete
+    
+    LastRowBuyer = PVSheet.Range("BA" & Rows.Count).End(xlUp).Row
+    If PVSheet.Range("BA" & LastRowBuyer) = "Grand Total" Then
+        PVSheet.Range("BA" & LastRowBuyer & ":BT" & LastRowBuyer).Delete
+        LastRowBuyer = LastRowBuyer - 1
     End If
     
-    ' B12 – Total Inflow USD (Grand Total Seller)
-    If Not IsEmpty(grandTotalSeller) And IsNumeric(grandTotalSeller) Then
-        wsTop.Range("B12").Value = CDbl(grandTotalSeller)
-    Else
-        wsTop.Range("B12").Value = ""
+    i = 49
+    Do Until PVSheet.Cells(1, i) = "Grand Total" Or i > 70
+        i = i + 1
+    Loop
+    LastColBuyer = i
+    
+    For i = 2 To LastRowBuyer
+        PVSheet.Cells(i, LastColBuyer + 1).Value = (PVSheet.Cells(i, LastColBuyer) * MonthsCount) / 12
+    Next i
+    PVSheet.Cells(1, LastColBuyer + 1) = "PROJECTED AMOUNT"
+    
+    ' Sort ascending (same as main macro)
+    PVSheet.Sort.SortFields.Clear
+    PVSheet.Sort.SortFields.Add Key:=Columns(LastColBuyer), _
+        SortOn:=xlSortOnValues, Order:=xlAscending, DataOption:=xlSortNormal
+    With PVSheet.Sort
+        .SetRange Range("BA1:BT" & LastRowBuyer)
+        .Header = xlYes
+        .MatchCase = False
+        .Orientation = xlTopToBottom
+        .SortMethod = xlPinYin
+        .Apply
+    End With
+    
+    '==========================================================================
+    ' EXTRACT VALUES
+    '==========================================================================
+    
+    '----- Seller QCB value (B5) -----
+    qcbSellerValue = 0
+    foundRow = 0
+    For i = 2 To LastRowSeller
+        If InStr(1, UCase$(Trim$(CStr(PVSheet.Cells(i, 27).Value))), "QATAR CTRAL BK", vbTextCompare) > 0 _
+           Or InStr(1, UCase$(Trim$(CStr(PVSheet.Cells(i, 27).Value))), "QATAR CENTRAL BANK", vbTextCompare) > 0 Then
+            foundRow = i
+            Exit For
+        End If
+    Next i
+    If foundRow > 0 Then
+        qcbSellerValue = Val(PVSheet.Cells(foundRow, LastColSeller).Value)
     End If
     
-    ' B13 – Total Outflow USD (Grand Total Buyer)
-    If Not IsEmpty(grandTotalBuyer) And IsNumeric(grandTotalBuyer) Then
-        wsTop.Range("B13").Value = CDbl(grandTotalBuyer)
-    Else
-        wsTop.Range("B13").Value = ""
+    '----- Seller Grand Total (B12) -----
+    sellerGrandTotal = Application.WorksheetFunction.Sum( _
+        PVSheet.Range(PVSheet.Cells(2, LastColSeller), PVSheet.Cells(LastRowSeller, LastColSeller)))
+    
+    '----- Buyer QCB value (B6) -----
+    qcbBuyerValue = 0
+    foundRow = 0
+    For i = 2 To LastRowBuyer
+        If InStr(1, UCase$(Trim$(CStr(PVSheet.Cells(i, 53).Value))), "QATAR CTRAL BK", vbTextCompare) > 0 _
+           Or InStr(1, UCase$(Trim$(CStr(PVSheet.Cells(i, 53).Value))), "QATAR CENTRAL BANK", vbTextCompare) > 0 Then
+            foundRow = i
+            Exit For
+        End If
+    Next i
+    If foundRow > 0 Then
+        qcbBuyerValue = Val(PVSheet.Cells(foundRow, LastColBuyer).Value)
     End If
+    
+    '----- Buyer Grand Total (B13) -----
+    buyerGrandTotal = Application.WorksheetFunction.Sum( _
+        PVSheet.Range(PVSheet.Cells(2, LastColBuyer), PVSheet.Cells(LastRowBuyer, LastColBuyer)))
+    
+    '==========================================================================
+    ' WRITE TO Top Summary
+    '==========================================================================
+    With wsTop
+        .Range("B5").Value = qcbSellerValue
+        .Range("B5").NumberFormat = "0.00_);(0.00)"
+        
+        .Range("B6").Value = qcbBuyerValue
+        .Range("B6").NumberFormat = "0.00_);(0.00)"
+        
+        .Range("B12").Value = sellerGrandTotal
+        .Range("B12").NumberFormat = "0.00_);(0.00)"
+        
+        .Range("B13").Value = buyerGrandTotal
+        .Range("B13").NumberFormat = "0.00_);(0.00)"
+    End With
     
     '--------------------------------------------------------------------------
-    ' 6. Completion message
+    ' Clean-up
     '--------------------------------------------------------------------------
-    MsgBox "Top Summary populated successfully." & vbCrLf & vbCrLf & _
-           "B5  (QCB Seller)   : " & IIf(IsEmpty(qcbSellerValue), "Not found", qcbSellerValue) & vbCrLf & _
-           "B6  (QCB Buyer)    : " & IIf(IsEmpty(qcbBuyerValue), "Not found", qcbBuyerValue) & vbCrLf & _
-           "B12 (Grand Total Seller): " & IIf(IsEmpty(grandTotalSeller), "Not found", grandTotalSeller) & vbCrLf & _
-           "B13 (Grand Total Buyer) : " & IIf(IsEmpty(grandTotalBuyer), "Not found", grandTotalBuyer), _
-           vbInformation, "Top Summary Updated"
+    PVSheet.Columns("AA:BZ").EntireColumn.Hidden = True
     
-CleanExit:
-    Application.ScreenUpdating = True
     Application.Calculation = xlCalculationAutomatic
     Application.EnableEvents = True
+    Application.DisplayAlerts = True
+    Application.ScreenUpdating = True
     
-    Set wsTop = Nothing
-    Set wsSeller = Nothing
-    Set wsBuyer = Nothing
+    MsgBox "Top Summary updated successfully!" & vbCrLf & _
+           "B5 = Seller QCB" & vbCrLf & _
+           "B6 = Buyer QCB" & vbCrLf & _
+           "B12 = Seller Grand Total" & vbCrLf & _
+           "B13 = Buyer Grand Total", vbInformation
     Exit Sub
     
-ErrorHandler:
-    Application.ScreenUpdating = True
+ErrHandler:
     Application.Calculation = xlCalculationAutomatic
     Application.EnableEvents = True
-    
-    MsgBox "An unexpected error occurred:" & vbCrLf & _
-           "Error " & Err.Number & ": " & Err.Description, _
-           vbCritical, "Macro Error"
-    
-    Set wsTop = Nothing
-    Set wsSeller = Nothing
-    Set wsBuyer = Nothing
+    Application.DisplayAlerts = True
+    Application.ScreenUpdating = True
+    MsgBox "Error " & Err.Number & ": " & Err.Description, vbCritical
 End Sub
-
-'==============================================================================
-' Helper function: Detect the column that contains the numeric totals
-' Looks from Column C rightward and returns the first column that has
-' numeric values (typical for summary sheets).
-'==============================================================================
-Private Function DetectValueColumn(ws As Worksheet) As Long
-    Dim col As Long
-    Dim lastRow As Long
-    Dim r As Long
-    Dim numericCount As Long
-    
-    lastRow = ws.Cells(ws.Rows.Count, "B").End(xlUp).Row
-    If lastRow < 2 Then
-        DetectValueColumn = 3          ' default to Column C
-        Exit Function
-    End If
-    
-    ' Check columns C to J (most summary sheets keep totals here)
-    For col = 3 To 10
-        numericCount = 0
-        For r = 1 To Application.Min(lastRow, 30)   ' sample first 30 rows
-            If IsNumeric(ws.Cells(r, col).Value) And Not IsEmpty(ws.Cells(r, col).Value) Then
-                numericCount = numericCount + 1
-            End If
-        Next r
-        
-        If numericCount >= 2 Then      ' found a column with multiple numbers
-            DetectValueColumn = col
-            Exit Function
-        End If
-    Next col
-    
-    ' Fallback
-    DetectValueColumn = 3              ' Column C
-End Function
