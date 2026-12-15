@@ -1,35 +1,20 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous">
-</head>
-<style>
-    .c1{
-        text-decoration: none;
-        color: white;
-        
-    
-    }
-    
+We recently upgraded MS Word, which is used by our application to generate statements using predefined MS Word templates. After the upgrade, we noticed formatting inconsistencies in the generated statements.
 
-</style>
+Previously, the statements were generated correctly using the existing templates. However, after the upgrade, the formatting has been disrupted. For example, the **"Yours faithfully"** section is moving to the next page instead of appearing in its original position. Similar formatting issues are occurring in other sections of the statements, affecting the overall layout and appearance.
 
-<body>
-    <div class="col-12 bg-info" align="center">EthnusLayout</div>  
-    <div class="col-12 bg-secondary"><a href="" class="c1">HOME</a>&nbsp;&nbsp;&nbsp;&nbsp;
-    <a href="" class="c1">MENU</a>&nbsp;&nbsp;&nbsp;&nbsp;
-    <a href="" class="c1">ABOUT</a>&nbsp;&nbsp;&nbsp;&nbsp;
-    <a href="" class="c1">CONTACT</a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-    <a href="" class="c1">SIGNUP</a>&nbsp;&nbsp;&nbsp;&nbsp;
-    <a href="" class="c1">LOGIN</a>&nbsp;&nbsp;&nbsp;&nbsp;</div>
-    
-    <div class="row" style="height: 520px ">
-        <div class="col-10 text-center">Write your content here</div>
-        <div class="col-2 text-center text-light" style="background-color: #4a4b4d;">This is </div>
-        
-    </div>
-</body>
-</html>
+I would like you to analyze this issue and suggest all possible solutions to restore the original formatting.
+
+Please cover the following areas:
+
+1. **Root Cause Analysis:** Identify the possible reasons why MS Word formatting changes after upgrading, particularly when applications generate documents using predefined Word templates.
+2. **MS Word Configuration:** Suggest which MS Word settings, compatibility options, layout settings, pagination settings, and other configurations should be checked or modified.
+3. **Template Modifications:** Identify whether any changes are required in the existing Word templates, including page margins, paragraph spacing, line spacing, page breaks, section breaks, fonts, tables, and other formatting properties.
+4. **Application-Level Changes:** Explain whether the application that generates the statements requires any code changes or configuration updates to support the upgraded MS Word version.
+5. **Backward Compatibility:** Suggest ways to maintain compatibility with the previous MS Word version and ensure that existing templates continue to produce the same output.
+6. **Alternative Solutions:** Recommend any other possible approaches to resolve these formatting issues without completely redesigning the existing templates.
+
+**Expected Outcome:**
+
+Provide a detailed, step-by-step troubleshooting and resolution plan. The primary objective is to restore the original statement layout and formatting, ensuring that all sections, including the "Yours faithfully" section, appear in their intended positions without unwanted page breaks or layout changes.
+
+Please prioritize solutions that allow us to retain the existing templates and achieve the same output as before the MS Word upgrade.
