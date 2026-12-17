@@ -1,19 +1,65 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-</head>
-<body>
-    <script>
-        function reverse_a_number(n)
-{
-	n = n + "";
-	return n.split("").reverse().join("");
-}
-console.log(Number(reverse_a_number(32243)));
-    </script>
-    
-</body>
-</html>
+# Objective: Generate the Provisional Final Report Directly Using a Single SQL Query (Without VBA Macro)
+
+I need to redesign the existing process used to generate the **Provisional Final Report** by eliminating the dependency on Excel VBA macros and generating the final report directly through SQL.
+
+### 1. Current Process
+
+Currently, the Provisional Final Report is generated using the following approach:
+
+- Data is fetched from multiple SQL queries into approximately 7–8 different Excel worksheets.
+- An Excel VBA macro uses these worksheets as source sheets.
+- The macro picks specific columns and rows from different worksheets based on predefined conditions and mapping logic.
+- It then combines and arranges the extracted data into a single worksheet called **Provisional Final**.
+
+### 2. Required Changes
+
+I want to completely eliminate the Excel macro-based approach.
+
+Instead, I will provide you with:
+
+1. **Existing SQL Queries:** All the SQL queries currently used to fetch data into the individual Excel worksheets.
+2. **VBA Macro Code:** The complete macro currently responsible for generating the Provisional Final Report.
+3. **Excel Screenshot:** An image showing the worksheet names referenced in the macro, which will help you identify the source worksheets and understand their relationship with the respective SQL queries.
+
+### 3. Your Task
+
+Carefully analyze all the provided SQL queries, VBA macro code, and the Excel screenshot.
+
+Based on these inputs:
+
+1. Identify which SQL query corresponds to each worksheet referenced in the VBA macro.
+2. Understand exactly which columns and rows are extracted from each worksheet.
+3. Analyze the macro's complete business logic, including column mappings, filters, conditions, calculations, transformations, and data rearrangement.
+4. Identify how data from different worksheets is combined to generate the Provisional Final Report.
+5. Reproduce the exact existing macro logic directly in SQL.
+6. Use appropriate SQL operations such as `JOIN`, `UNION ALL`, `CASE WHEN`, CTEs, subqueries, and other relevant SQL techniques wherever necessary.
+7. Ensure that the final output contains exactly the required columns in the same order and follows the same structure as the existing Provisional Final Excel report.
+
+### 4. Expected Deliverable
+
+I need **one complete, optimized, executable SQL query** that directly generates the Provisional Final Report by fetching and combining data from the original SQL data sources.
+
+The final query should:
+
+- Eliminate the need for intermediate Excel worksheets.
+- Eliminate the dependency on VBA macros.
+- Preserve all existing business rules and transformation logic.
+- Produce results consistent with the current macro-generated Provisional Final Report.
+- Avoid unnecessary joins, duplicate records, and redundant operations.
+- Be readable, maintainable, and optimized for performance.
+
+### 5. Important Instructions
+
+- Do not make assumptions about column mappings or business logic. Derive them from the provided macro and SQL queries.
+- Do not skip any logic implemented in the existing VBA macro.
+- Do not simply combine all SQL queries without understanding how the macro uses their results.
+- If any mapping, condition, or business rule is unclear, ask me for clarification before implementing it.
+- If the existing macro performs any operation that cannot be directly replicated in SQL, explain the limitation and suggest an equivalent SQL approach.
+- Clearly explain how each source query contributes to the final output.
+
+### Final Goal
+
+My ultimate objective is to replace the entire Excel VBA macro-based reporting process with a **single SQL-based solution** that generates the same Provisional Final Report directly from the database, without requiring any intermediate Excel worksheets or manual processing.
+
+Please prioritize accuracy and functional equivalence with the existing report over simply reducing the number of SQL queries.
+validate the final SQL output against the existing macro-generated Excel report, including record counts, column values, duplicate records, and totals. This is important to ensure that the new SQL-based report produces exactly the same results as the existing process.
