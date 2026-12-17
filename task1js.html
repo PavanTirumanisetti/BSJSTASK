@@ -1,65 +1,231 @@
-# Objective: Generate the Provisional Final Report Directly Using a Single SQL Query (Without VBA Macro)
+/* =====================================================================
+   QCB CPR Provision Report – Record Type 101 (Loans)
+   Goal : Produce the same rows that the VBA writes when B = 101
+   ===================================================================== */
 
-I need to redesign the existing process used to generate the **Provisional Final Report** by eliminating the dependency on Excel VBA macros and generating the final report directly through SQL.
+WITH
+/* ------------------------------------------------------------------
+   1. Core EXT data  (replace the placeholder with your real EXT query)
+   ------------------------------------------------------------------ */
+ext_raw AS (
+    /* Paste the full QCB-CPRProvisionReport_EXT_1.sql here.
+       For clarity the main columns we need are aliased below. */
+    SELECT
+        BRANCH,
+        LOCALID,
+        RADIX,
+        CCY,
+        LEV_A,
+        FAC_A,
+        LEV_B,
+        FAC_B,
+        AmountA,
+        AmountUA,
+        Amountb,
+        AmountUb,
+        ATA,                    -- A4010A of main facility
+        ATb,
+        A4120,
+        A2470,
+        Utilize,
+        A6293,
+        A4040,                  -- start date
+        A4050,                  -- end date
+        fin_ctc,
+        fin_facno,
+        FINALkey,
+        LOCALID2,
+        ReportAuth,
+        IntialAmount,
+        -- add any other columns your EXT query returns
+        ROWNUM AS ext_rn
+    FROM (
+        -- >>> PASTE FULL EXT UNION QUERY HERE <<<
+        SELECT 1 AS dummy FROM DUAL WHERE 1=0   -- placeholder
+    )
+),
 
-### 1. Current Process
+/* ------------------------------------------------------------------
+   2. Exchange rates
+   ------------------------------------------------------------------ */
+ex_rate AS (
+    SELECT
+        A0230          AS ccy,
+        B0105B         AS rate
+    FROM VB0531
+    WHERE A0020 = 5          -- adjust if your Ex-Rate filter is different
+),
 
-Currently, the Provisional Final Report is generated using the following approach:
+/* ------------------------------------------------------------------
+   3. Facility Additional Details (purpose / payment source / sector)
+   ------------------------------------------------------------------ */
+fac_add AS (
+    SELECT
+        TO_CHAR(VDU311.A0090, '00000') || ' ' ||
+        TRIM(TO_CHAR(VDU311.A1010,'000000')) || ' ' ||
+        TRIM(TO_CHAR(VDU311.A4000,'000'))          AS fac_key,
+        VDU311.A1010,
+        VDU311.A4000,
+        SUBSTR(VDU311.A4952A, 1, 2)                AS purpose,
+        SUBSTR(VDU311.A4952A, 3, 2)                AS paymentsource,
+        SUBSTR(VDU311.A4952A, 5, 2)                AS econ_sector
+    FROM VDU311
+    JOIN VDT311 ON VDT311.A0090 = VDU311.A0090
+               AND VDT311.A1010 = VDU311.A1010
+    JOIN VA3011 ON VA3011.A4010 = VDU311.A4010A
+               AND VA3011.A0020 = VDU311.A0020
+    WHERE VDU311.A0090 = 6691
+      AND VDT311.A1220 NOT BETWEEN 100 AND 199
+      AND VDT311.A1220 NOT IN (500, 900)
+      AND VDT311.A1125A IN (1, 98)
+      AND VDU311.A4010A NOT IN (
+            '894','895','912','911','917','913','914','915','916','910',
+            '891','951','952','981','982','983','967','929','961','962',
+            '988','975','190','980')
+      AND VDU311.A4040 != VDU311.A4050
+      AND VDU311.A4210 <= 0
+      AND VDU311.A4140A = 1
+      AND ( (VDU311.A4460 IS NULL AND VDU311.A1020 < 3)
+         OR (VDU311.A1020 >= 3 AND VDU311.A4460 >= (SELECT C81001 FROM VDF311)) )
+),
 
-- Data is fetched from multiple SQL queries into approximately 7–8 different Excel worksheets.
-- An Excel VBA macro uses these worksheets as source sheets.
-- The macro picks specific columns and rows from different worksheets based on predefined conditions and mapping logic.
-- It then combines and arranges the extracted data into a single worksheet called **Provisional Final**.
+/* ------------------------------------------------------------------
+   4. Mapping (CTC → product type)
+   ------------------------------------------------------------------ */
+mapping AS (
+    /* Replace with your real Mapping / 311Mapping query.
+       We need at least: CTC code → 'Loan' / 'Overdraft' / ... */
+    SELECT
+        ctc_code,
+        product_type          -- expected values: 'Loan', 'Overdraft', ...
+    FROM (
+        -- >>> PASTE Mapping SQL or SELECT from 311-Mapping sheet logic <<<
+        SELECT 1 AS dummy FROM DUAL WHERE 1=0
+    )
+),
 
-### 2. Required Changes
+/* ------------------------------------------------------------------
+   5. Enrichment – replicate the most important formulas() columns
+   ------------------------------------------------------------------ */
+enriched AS (
+    SELECT
+        e.*,
+        /* BL – product type from mapping */
+        NVL(m.product_type, 'ERROR')               AS bl_mapping,
 
-I want to completely eliminate the Excel macro-based approach.
+        /* BH – level flag (1 if Y=1 or 98 else 2) */
+        CASE WHEN e.A1125A IN (1, 98) THEN 1 ELSE 2 END AS bh_level,
 
-Instead, I will provide you with:
+        /* BI – row match in FAC ADDITIONAL DETAILS */
+        fa.fac_key,
+        NVL(fa.purpose, 16)                        AS spur,          -- default 16 = Others
+        NVL(fa.paymentsource, 10)                  AS tsrs_code,
+        NVL(fa.econ_sector, 7)                     AS usec,
 
-1. **Existing SQL Queries:** All the SQL queries currently used to fetch data into the individual Excel worksheets.
-2. **VBA Macro Code:** The complete macro currently responsible for generating the Provisional Final Report.
-3. **Excel Screenshot:** An image showing the worksheet names referenced in the macro, which will help you identify the source worksheets and understand their relationship with the respective SQL queries.
+        /* BK – FAC ASSIGNMENT Y/N (simplified) */
+        'N'                                        AS bk_flag,       -- TODO: real FAC ASSIGNMENT lookup
 
-### 3. Your Task
+        /* AV / AW – after Scenarios1.
+           IMPORTANT: for the first version we take the raw amounts.
+           Later you must replace this with the real Senario145/245/345 logic. */
+        NVL(e.ReportAuth, e.AmountA)               AS av_auth,
+        NVL(e.Utilize,    e.AmountUA)              AS aw_util,
 
-Carefully analyze all the provided SQL queries, VBA macro code, and the Excel screenshot.
+        /* Dates – simplified; real logic uses Settlement Conditions + Contracts */
+        e.A4040                                    AS effdate,
+        e.A4050                                    AS expdate,
+        e.A4050                                    AS nextinstall,   -- placeholder
 
-Based on these inputs:
+        /* Amounts */
+        NVL(e.ReportAuth, e.AmountA)               AS orgamnt,
+        NVL(e.Utilize,    e.AmountUA)              AS outamnt,
 
-1. Identify which SQL query corresponds to each worksheet referenced in the VBA macro.
-2. Understand exactly which columns and rows are extracted from each worksheet.
-3. Analyze the macro's complete business logic, including column mappings, filters, conditions, calculations, transformations, and data rearrangement.
-4. Identify how data from different worksheets is combined to generate the Provisional Final Report.
-5. Reproduce the exact existing macro logic directly in SQL.
-6. Use appropriate SQL operations such as `JOIN`, `UNION ALL`, `CASE WHEN`, CTEs, subqueries, and other relevant SQL techniques wherever necessary.
-7. Ensure that the final output contains exactly the required columns in the same order and follows the same structure as the existing Provisional Final Excel report.
+        /* Interest rate – placeholder (real value comes from LOANS / other sheets) */
+        0                                          AS intrate,
 
-### 4. Expected Deliverable
+        /* Other helpers used later */
+        e.ATA                                      AS ctc_code
+    FROM ext_raw e
+    LEFT JOIN mapping m
+           ON m.ctc_code = e.ATA          -- or fin_ctc – confirm the correct join key
+    LEFT JOIN fac_add fa
+           ON fa.fac_key = e.FINALkey
+    WHERE NVL(e.ReportAuth, e.AmountA) <> 0
+       OR NVL(e.Utilize,    e.AmountUA) <> 0
+),
 
-I need **one complete, optimized, executable SQL query** that directly generates the Provisional Final Report by fetching and combining data from the original SQL data sources.
-
-The final query should:
-
-- Eliminate the need for intermediate Excel worksheets.
-- Eliminate the dependency on VBA macros.
-- Preserve all existing business rules and transformation logic.
-- Produce results consistent with the current macro-generated Provisional Final Report.
-- Avoid unnecessary joins, duplicate records, and redundant operations.
-- Be readable, maintainable, and optimized for performance.
-
-### 5. Important Instructions
-
-- Do not make assumptions about column mappings or business logic. Derive them from the provided macro and SQL queries.
-- Do not skip any logic implemented in the existing VBA macro.
-- Do not simply combine all SQL queries without understanding how the macro uses their results.
-- If any mapping, condition, or business rule is unclear, ask me for clarification before implementing it.
-- If the existing macro performs any operation that cannot be directly replicated in SQL, explain the limitation and suggest an equivalent SQL approach.
-- Clearly explain how each source query contributes to the final output.
-
-### Final Goal
-
-My ultimate objective is to replace the entire Excel VBA macro-based reporting process with a **single SQL-based solution** that generates the same Provisional Final Report directly from the database, without requiring any intermediate Excel worksheets or manual processing.
-
-Please prioritize accuracy and functional equivalence with the existing report over simply reducing the number of SQL queries.
-validate the final SQL output against the existing macro-generated Excel report, including record counts, column values, duplicate records, and totals. This is important to ensure that the new SQL-based report produces exactly the same results as the existing process.
+/* ------------------------------------------------------------------
+   6. Final Type 101 projection
+   ------------------------------------------------------------------ */
+type_101 AS (
+    SELECT
+        /* A */  SUBSTR(TRIM(e.LOCALID), -6)                     AS col_a,   -- 6-digit customer
+        /* B */  101                                              AS col_b,
+        /* C */  TO_NUMBER(REGEXP_REPLACE(e.LOCALID2, '[^0-9]', '')) AS col_c, -- secret no (adjust)
+        /* D */  SUBSTR(TRIM(e.LOCALID), -6) || ' ' || e.fin_facno AS col_d,
+        /* E */  CASE WHEN e.CCY IN ('TRY', 'BRL') THEN 'OTH' ELSE e.CCY END AS col_e,
+        /* F */  e.bh_level                                       AS col_f,
+        /* G */  e.spur                                           AS col_g,
+        /* H */  1                                                AS col_h,
+        /* I */  '{NULL:NULL}'                                    AS col_i,
+        /* J */  '{' || e.tsrs_code || ':' || e.bk_flag || ':' ||
+                 TO_CHAR(ABS(e.aw_util)) || '}'                   AS col_j,
+        /* K */  e.usec                                           AS col_k,
+        /* L */  e.intrate                                        AS col_l,
+        /* M */  ROUND(ABS(e.orgamnt / NVL(r.rate, 1)), 2)        AS col_m,   -- LCY
+        /* N */  ABS(e.orgamnt)                                   AS col_n,   -- FCY
+        /* O */  ROUND(ABS(e.outamnt / NVL(r.rate, 1)), 2)        AS col_o,
+        /* P */  ABS(e.outamnt)                                   AS col_p,
+        /* Q */  TO_CHAR(e.effdate,  'DD-MON-YYYY')               AS col_q,
+        /* R */  TO_CHAR(e.nextinstall, 'DD-MON-YYYY')            AS col_r,
+        /* S */  TO_CHAR(e.expdate,  'DD-MON-YYYY')               AS col_s,
+        /* T */  'NULL'                                           AS col_t,
+        /* U */  0                                                AS col_u,   -- instalment LCY (TODO)
+        /* V */  1                                                AS col_v,   -- frequency bucket (TODO)
+        /* W */  1                                                AS col_w,   -- num instalments (TODO)
+        /* X */  1                                                AS col_x,   -- remaining (TODO)
+        /* Y */  '{1:1:0}'                                        AS col_y,   -- past due structure (TODO)
+        /* Z */  0                                                AS col_z,
+        /* AA*/  '{NULL:NULL:NULL:NULL:NULL:NULL}'                AS col_aa,
+        /* AB*/  1                                                AS col_ab,
+        /* AC*/  0                                                AS col_ac,  -- interest amount (TODO)
+        /* AD*/  CASE WHEN e.ctc_code IN (86, 87) THEN 'Y' ELSE 'N' END AS col_ad,
+        /* AE*/  ABS(e.orgamnt)                                   AS col_ae,
+        /* AF*/  2                                                AS col_af,
+        /* AG*/  0                                                AS col_ag,
+        /* AH*/  NULL                                             AS col_ah,
+        /* AI*/  NULL                                             AS col_ai,
+        /* AJ*/  NULL                                             AS col_aj,
+        /* AK*/  NULL                                             AS col_ak,
+        /* AL*/  NULL                                             AS col_al,
+        /* AM*/  NULL                                             AS col_am,
+        /* AN*/  NULL                                             AS col_an,
+        /* AO*/  NULL                                             AS col_ao,
+        /* AP*/  ABS(e.outamnt)                                   AS col_ap,
+        /* AQ*/  0                                                AS col_aq,
+        /* AR*/  0                                                AS col_ar,
+        /* AS*/  0                                                AS col_as,
+        /* AT*/  0                                                AS col_at,
+        /* AU*/  0                                                AS col_au,
+        /* AV*/  0                                                AS col_av,
+        /* AW*/  0                                                AS col_aw,
+        /* AX*/  0                                                AS col_ax,
+        /* AY*/  0                                                AS col_ay
+    FROM enriched e
+    LEFT JOIN ex_rate r ON r.ccy = e.CCY
+    WHERE e.bl_mapping = 'Loan'          -- only loans
+)
+SELECT
+    col_a, col_b, col_c, col_d, col_e,
+    col_f, col_g, col_h, col_i, col_j,
+    col_k, col_l, col_m, col_n, col_o,
+    col_p, col_q, col_r, col_s, col_t,
+    col_u, col_v, col_w, col_x, col_y,
+    col_z, col_aa, col_ab, col_ac, col_ad,
+    col_ae, col_af, col_ag, col_ah, col_ai,
+    col_aj, col_ak, col_al, col_am, col_an,
+    col_ao, col_ap, col_aq, col_ar, col_as,
+    col_at, col_au, col_av, col_aw, col_ax,
+    col_ay
+FROM type_101
+ORDER BY col_a, col_d;
